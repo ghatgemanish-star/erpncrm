@@ -1,0 +1,39 @@
+name: WhatsApp CRM V2 CI
+on:
+  push:
+    paths:
+      - 'whatsapp-crm/**'
+      - '.github/workflows/whatsapp-crm.yml'
+  pull_request:
+    paths:
+      - 'whatsapp-crm/**'
+      - '.github/workflows/whatsapp-crm.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+          cache-dependency-path: whatsapp-crm/backend/go.mod
+      - name: Build and test Go service
+        working-directory: whatsapp-crm/backend
+        run: |
+          go mod download
+          go test ./...
+          go vet ./...
+          go build ./...
+      - name: Check browser JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path('whatsapp-crm/backend/web/index.html').read_text()
+          scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
+          assert scripts, 'No inline application script found'
+          Path('/tmp/erp-v2.js').write_text(scripts[-1])
+          PY
+          node --check /tmp/erp-v2.js
