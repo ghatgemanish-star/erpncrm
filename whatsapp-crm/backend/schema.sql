@@ -1,0 +1,50 @@
+CREATE TABLE IF NOT EXISTS users (
+ id BIGSERIAL PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE,
+ password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'sales' CHECK(role IN ('admin','manager','sales','viewer')),
+ branch TEXT NOT NULL DEFAULT 'Head Office', active BOOLEAN NOT NULL DEFAULT TRUE,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS leads (
+ id BIGSERIAL PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL, product TEXT NOT NULL DEFAULT '',
+ source TEXT NOT NULL DEFAULT 'WhatsApp', status TEXT NOT NULL DEFAULT 'New',
+ deal_value NUMERIC(14,2) NOT NULL DEFAULT 0, branch TEXT NOT NULL DEFAULT 'Head Office',
+ owner_id BIGINT REFERENCES users(id) ON DELETE SET NULL, notes TEXT NOT NULL DEFAULT '',
+ follow_up_at TIMESTAMPTZ, whatsapp_opt_in BOOLEAN NOT NULL DEFAULT FALSE,
+ opted_out BOOLEAN NOT NULL DEFAULT FALSE, campaign_id BIGINT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+ updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS leads_phone_idx ON leads(phone);
+CREATE INDEX IF NOT EXISTS leads_followup_idx ON leads(follow_up_at) WHERE status NOT IN ('Won','Lost');
+CREATE TABLE IF NOT EXISTS conversations (
+ id BIGSERIAL PRIMARY KEY, phone TEXT NOT NULL UNIQUE, customer_name TEXT NOT NULL DEFAULT '',
+ last_message_at TIMESTAMPTZ, last_inbound_at TIMESTAMPTZ, unread_count INT NOT NULL DEFAULT 0,
+ assigned_to BIGINT REFERENCES users(id) ON DELETE SET NULL, opted_out BOOLEAN NOT NULL DEFAULT FALSE,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS messages (
+ id BIGSERIAL PRIMARY KEY, conversation_id BIGINT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+ external_id TEXT UNIQUE, direction TEXT NOT NULL CHECK(direction IN ('in','out')),
+ body TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'received',
+ sent_by BIGINT REFERENCES users(id) ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS messages_conversation_idx ON messages(conversation_id,created_at);
+CREATE TABLE IF NOT EXISTS campaigns (
+ id BIGSERIAL PRIMARY KEY, name TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'WhatsApp',
+ status TEXT NOT NULL DEFAULT 'Draft', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS orders (
+ id BIGSERIAL PRIMARY KEY, lead_id BIGINT REFERENCES leads(id) ON DELETE SET NULL,
+ customer_phone TEXT NOT NULL, order_ref TEXT NOT NULL UNIQUE, amount NUMERIC(14,2) NOT NULL,
+ source TEXT NOT NULL DEFAULT 'Unknown', campaign_id BIGINT REFERENCES campaigns(id) ON DELETE SET NULL,
+ branch TEXT NOT NULL DEFAULT 'Head Office', status TEXT NOT NULL DEFAULT 'Paid',
+ paid_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), created_by BIGINT REFERENCES users(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS audit_logs (
+ id BIGSERIAL PRIMARY KEY, user_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
+ action TEXT NOT NULL, entity TEXT NOT NULL, entity_id TEXT NOT NULL DEFAULT '',
+ metadata JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS app_settings (
+ key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+INSERT INTO app_settings(key,value) VALUES ('ai_auto_reply','false') ON CONFLICT(key) DO NOTHING;
