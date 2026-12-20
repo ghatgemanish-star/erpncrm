@@ -114,7 +114,7 @@ func (a *App) auth(next http.Handler) http.Handler { return http.HandlerFunc(fun
 	next.ServeHTTP(w,r.WithContext(context.WithValue(r.Context(),userKey,u)))
 })}
 func current(r *http.Request) User { u,_:=r.Context().Value(userKey).(User);return u }
-func (a *App) requireRole(roles ...string) func(http.Handler) http.Handler { return func(next http.Handler)http.Handler{return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){u:=current(r);for _,x:=range roles{if u.Role==x{next.ServeHTTP(w,r);return}};http.Error(w,"Insufficient role",403)})}} }
+func (a *App) requireRole(roles ...string) func(http.Handler) http.Handler { return func(next http.Handler)http.Handler{return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){u:=current(r);for _,x:=range roles{if u.Role==x{next.ServeHTTP(w,r);return}};http.Error(w,"Insufficient role",403)})}}
 func (a *App) me(w http.ResponseWriter,r *http.Request){writeJSON(w,200,current(r))}
 func (a *App) createUser(w http.ResponseWriter,r *http.Request){
 	var in struct{Name,Email,Password,Role,Branch string}; if readJSON(r,&in)!=nil || len(in.Password)<12 || in.Email=="" {http.Error(w,"Provide email and password of at least 12 characters",400);return}
