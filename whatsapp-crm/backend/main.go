@@ -227,7 +227,7 @@ func (a *App) handleInbound(v *events.Message){
 	body:=v.Message.GetConversation();if body==""&&v.Message.GetExtendedTextMessage()!=nil{body=v.Message.GetExtendedTextMessage().GetText()};if body==""{return}
 	name:=phone;_,_=a.db.Exec(`INSERT INTO conversations(phone,customer_name,last_message_at,last_inbound_at,unread_count) VALUES($1,$2,NOW(),NOW(),1) ON CONFLICT(phone) DO UPDATE SET last_message_at=NOW(),last_inbound_at=NOW(),unread_count=conversations.unread_count+1`,phone,name)
 	_,_=a.db.Exec(`INSERT INTO messages(conversation_id,external_id,direction,body,status) SELECT id,$2,'in',$3,'received' FROM conversations WHERE phone=$1 ON CONFLICT(external_id) DO NOTHING`,phone,v.Info.ID,body)
-	_,_=a.db.Exec(`INSERT INTO leads(name,phone,source,status) SELECT $1,$2,'WhatsApp','New' WHERE NOT EXISTS (SELECT 1 FROM leads WHERE phone=$2 AND status NOT IN ('Won','Lost'))`,name,phone
+	_,_=a.db.Exec(`INSERT INTO leads(name,phone,source,status) SELECT $1,$2,'WhatsApp','New' WHERE NOT EXISTS (SELECT 1 FROM leads WHERE phone=$2 AND status NOT IN ('Won','Lost'))`,name,phone)
 	var optedOut bool;_ = a.db.QueryRow("SELECT opted_out FROM conversations WHERE phone=$1",phone).Scan(&optedOut)
 	var enabled string;_ = a.db.QueryRow("SELECT value FROM app_settings WHERE key='ai_auto_reply'").Scan(&enabled)
 	if optedOut||strings.EqualFold(strings.TrimSpace(body),"STOP")||strings.EqualFold(strings.TrimSpace(body),"UNSUBSCRIBE"){_,_=a.db.Exec("UPDATE conversations SET opted_out=true WHERE phone=$1",phone);_,_=a.db.Exec("UPDATE leads SET opted_out=true WHERE phone=$1",phone);return}
