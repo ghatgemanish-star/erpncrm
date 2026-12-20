@@ -59,7 +59,7 @@ func main() {
 	mux.HandleFunc("GET /health",func(w http.ResponseWriter,r *http.Request){writeJSON(w,200,map[string]any{"ok":true,"service":"erpncrm-whatsapp-v2","whatsapp":a.whatsappStatus()})})
 	mux.HandleFunc("POST /api/auth/login",a.login)
 	mux.Handle("GET /api/auth/me",a.auth(http.HandlerFunc(a.me)))
-	mux.Handle("POST /api/auth/users",a.auth(a.requireRole("admin",http.HandlerFunc(a.createUser))))
+	mux.Handle("POST /api/auth/users",a.auth(a.requireRole("admin")(http.HandlerFunc(a.createUser))))
 	mux.Handle("GET /api/dashboard",a.auth(http.HandlerFunc(a.dashboard)))
 	mux.Handle("GET /api/leads",a.auth(http.HandlerFunc(a.listLeads)))
 	mux.Handle("POST /api/leads",a.auth(a.requireRole("admin","manager","sales")(http.HandlerFunc(a.createLead))))
@@ -143,7 +143,7 @@ func (a *App) createLead(w http.ResponseWriter,r *http.Request){
 	if readJSON(r,&x)!=nil||strings.TrimSpace(x.Name)==""||strings.TrimSpace(x.Phone)==""{http.Error(w,"Name and phone are required",400);return}
 	var follow any;if x.FollowUp!=""{t,e:=time.Parse(time.RFC3339,x.FollowUp);if e!=nil{t,e=time.Parse("2006-01-02",x.FollowUp)};if e!=nil{http.Error(w,"Invalid follow-up date",400);return};follow=t}
 	u:=current(r);var id int64
-	err:=a.db.QueryRow(`INSERT INTO leads(name,phone,product,source,status,deal_value,branch,notes,follow_up_at,whatsapp_opt_in) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,x.Name,normalizePhone(x.Phone),x.Product,defaultString(x.Source,"WhatsApp"),defaultString(x.Status,"New"),x.DealValue,defaultString(x.Branch,u.Branch),x.Notes,follow,x.WhatsAppOptIn).Scan(&id)
+	err:=a.db.QueryRow(`INSERT INTO leads(name,phone,product,source,status,deal_value,branch,owner_id,notes,follow_up_at,whatsapp_opt_in) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,x.Name,normalizePhone(x.Phone),x.Product,defaultString(x.Source,"WhatsApp"),defaultString(x.Status,"New"),x.DealValue,defaultString(x.Branch,u.Branch),u.ID,x.Notes,follow,x.WhatsAppOptIn).Scan(&id)
 	if err!=nil{http.Error(w,"Could not save lead",500);return};a.audit(u,"create","lead",strconv.FormatInt(id,10));writeJSON(w,201,map[string]any{"id":id})
 }
 func (a *App) updateLead(w http.ResponseWriter,r *http.Request){
